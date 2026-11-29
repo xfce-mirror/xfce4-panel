@@ -30,7 +30,7 @@ msgstr "Izveidot palaidēju panelī"
 msgid ""
 "Add a new launcher to the panel based on the information of this desktop "
 "file"
-msgstr "Pievienot panelim jaunu palaidēju, izmantojot šī .desktop faila informāciju"
+msgstr "Pievienot panelim jaunu palaidēju, izmantojot šīs .desktop datnes informāciju"
 
 #: panel-preferences.desktop.in:8
 msgid ""
@@ -270,7 +270,7 @@ msgstr "Izvēlieties paneļa krāsu"
 
 #: common/resources/panel-preferences-dialog.glade:875
 msgid "_File:"
-msgstr "_Fails:"
+msgstr "_Datne:"
 
 #: common/resources/panel-preferences-dialog.glade:888
 msgid "Select A Background Image"
@@ -338,7 +338,7 @@ msgstr "Sesijas izvēlne"
 
 #: common/resources/actions-dialog.glade:49
 msgid "Full Name"
-msgstr "Pilnais vārds"
+msgstr "Pilns vārds"
 
 #: common/resources/actions-dialog.glade:52
 msgid "Username"
@@ -428,7 +428,7 @@ msgstr "Rādīt lietotņu _vispārīgos nosaukumus"
 msgid ""
 "Select this option to show the generic application name in the menu, for "
 "example \"File Manager\" instead of \"Thunar\""
-msgstr "Atzīmējiet šo opciju, lai izvēlnē rādītu lietotnes vispārīgo nosaukumu, piemēram, „Failu pārvaldnieks”, nevis „Thunar”"
+msgstr "Atzīmējiet šo opciju, lai izvēlnē rādītu lietotnes vispārīgo nosaukumu, piemēram, „Datņu pārvaldnieks”, nevis „Thunar”"
 
 #: common/resources/applicationsmenu-dialog.glade:229
 #: common/resources/clock-dialog.glade:418
@@ -449,19 +449,19 @@ msgstr "_Rediģēt izvēlni"
 
 #: common/resources/applicationsmenu-dialog.glade:304
 msgid "Use c_ustom menu file:"
-msgstr "Izmantot _pielāgotu izvēlnes failu:"
+msgstr "Izmantot _pielāgotu izvēlnes datni:"
 
 #: common/resources/applicationsmenu-dialog.glade:333
 msgid "Menu _file:"
-msgstr "Izvēlnes _fails:"
+msgstr "Izvēlnes _datne:"
 
 #: common/resources/applicationsmenu-dialog.glade:346
 msgid "Select A Menu File"
-msgstr "Izvēlieties izvēlnes failu"
+msgstr "Izvēlieties izvēlnes datni"
 
 #: common/resources/applicationsmenu-dialog.glade:371
 msgid "Menu File"
-msgstr "Izvēlnes fails"
+msgstr "Izvēlnes datne"
 
 #: common/resources/clock-dialog.glade:13
 msgid "Decimal"
@@ -519,7 +519,7 @@ msgstr "Pulkstenis"
 msgid ""
 "Name of a timezone corresponding a file in the zoneinfo database, for "
 "example \"America/New_York\". Leave empty to use the localtime."
-msgstr "Laika joslas nosaukums, kas atbilst failam zoneinfo datubāzē, piemēram, „America/New_York”. Lai izmantotu vietējo laiku, atstājiet tukšu."
+msgstr "Laika joslas nosaukums, kas atbilst datnei zoneinfo datubāzē, piemēram, „America/New_York”. Lai izmantotu vietējo laiku, atstājiet tukšu."
 
 #: common/resources/clock-dialog.glade:183
 msgid "Time_zone:"
@@ -697,18 +697,18 @@ msgstr "Kārtošana"
 
 #: common/resources/directorymenu-dialog.glade:366
 msgid "Show _hidden files"
-msgstr "Rādīt _slēptos failus"
+msgstr "Rādīt _slēptās datnes"
 
 #: common/resources/directorymenu-dialog.glade:383
 msgid ""
 "Enter a list of patterns that will be used to determine which files are "
 "visible in a directory. If you specify more than one pattern here, the list "
 "items must be separated with semicolons (e.g. *.txt;*.doc)."
-msgstr "Ievadiet šablonu sarakstu, pēc kura noteikt, kuri mapes faili ir redzami. Ja norādāt vairākus šablonus, saraksta vienumi jāatdala ar semikolu (piemēram, *.txt;*.doc)."
+msgstr "Ievadiet šablonu sarakstu, pēc kura noteikt, kuras mapes datnes ir redzamas. Ja norādāt vairākus šablonus, saraksta vienumi jāatdala ar semikolu (piemēram, *.txt;*.doc)."
 
 #: common/resources/directorymenu-dialog.glade:395
 msgid "_File Pattern:"
-msgstr "_Failu šablons:"
+msgstr "_Datņu šablons:"
 
 #: common/resources/directorymenu-dialog.glade:410
 #: common/resources/tasklist-dialog.glade:529
@@ -790,7 +790,7 @@ msgstr "_Bultiņas pogas novietojums:"
 
 #: common/resources/launcher-dialog.glade:418
 msgid "Advanced"
-msgstr "Paplašināti"
+msgstr "Papildu"
 
 #: common/resources/pager-dialog.glade:15
 msgid "Buttons"
@@ -1315,7 +1315,7 @@ msgstr "_Iziet"
 msgid ""
 "This will create a new launcher plugin on the panel and inserts the dropped "
 "files as menu items."
-msgstr "Panelī tiks izveidots jauns palaidēja spraudnis, un nomestie faili tiks ievietoti kā izvēlnes vienumi."
+msgstr "Panelī tiks izveidots jauns palaidēja spraudnis, un nomestās datnes tiks ievietotas kā izvēlnes vienumi."
 
 #: panel/panel-application.c:1041
 msgid "Create _Launcher"
@@ -1325,9 +1325,9 @@ msgstr "Izveidot _palaidēju"
 #, c-format
 msgid "Create new launcher from %d desktop file"
 msgid_plural "Create new launcher from %d desktop files"
-msgstr[0] "Izveidot jaunu palaidēju no %d .desktop faila"
-msgstr[1] "Izveidot jaunu palaidēju no %d .desktop failiem"
-msgstr[2] "Izveidot jaunu palaidēju no %d .desktop failiem"
+msgstr[0] "Izveidot jaunu palaidēju no %d .desktop datnes"
+msgstr[1] "Izveidot jaunu palaidēju no %d .desktop datnēm"
+msgstr[2] "Izveidot jaunu palaidēju no %d .desktop datnēm"
 
 #: panel/panel-application.c:1804
 msgid ""
@@ -1566,19 +1566,19 @@ msgstr "_Izrakstīties..."
 
 #: plugins/actions/actions.c:178
 msgid "Switch User"
-msgstr "Nomainīt lietotāju"
+msgstr "Pārslēgt lietotāju"
 
 #: plugins/actions/actions.c:179
 msgid "_Switch User"
-msgstr "_Nomainīt lietotāju"
+msgstr "_Pārslēgt lietotāju"
 
 #: plugins/actions/actions.c:185
 msgid "Lock Screen"
-msgstr "Bloķēt ekrānu"
+msgstr "Slēgt ekrānu"
 
 #: plugins/actions/actions.c:186
 msgid "Loc_k Screen"
-msgstr "_Bloķēt ekrānu"
+msgstr "_Slēgt ekrānu"
 
 #: plugins/actions/actions.c:192
 msgid "Hibernate"
@@ -2234,7 +2234,7 @@ msgstr "Neizdevās startēt paziņojumu lauku"
 msgid ""
 "Most likely another widget took over the function of a notification area. "
 "This area will be unused."
-msgstr "Visticamāk, paziņojumu lauka funkciju pārņēmusi cita logdaļa. Šis lauks netiks izmantots."
+msgstr "Visticamāk, paziņojumu lauka funkciju pārņēmis cits logrīks. Šis lauks netiks izmantots."
 
 #: plugins/systray/systray.c:409
 msgid "The notification area lost selection"
