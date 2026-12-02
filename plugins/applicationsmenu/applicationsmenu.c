@@ -370,6 +370,8 @@ applications_menu_plugin_set_property (GObject *object,
                           plugin->button_title != NULL ? plugin->button_title : "");
       gtk_widget_set_tooltip_text (plugin->button,
                                    xfce_str_is_empty (plugin->button_title) ? NULL : plugin->button_title);
+      /* setting the tooltip text enables it again */
+      gtk_widget_set_has_tooltip (plugin->button, !plugin->show_button_title);
 
       /* check if the label still fits */
       if (xfce_panel_plugin_get_mode (XFCE_PANEL_PLUGIN (plugin)) == XFCE_PANEL_PLUGIN_MODE_DESKBAR
@@ -457,6 +459,9 @@ applications_menu_plugin_construct (XfcePanelPlugin *panel_plugin)
   gtk_widget_show (plugin->button);
 
   applications_menu_plugin_size_changed (panel_plugin, xfce_panel_plugin_get_size (panel_plugin));
+
+  g_object_bind_property (plugin, "show-button-title", plugin->button, "has-tooltip", G_BINDING_SYNC_CREATE | G_BINDING_INVERT_BOOLEAN);
+
   plugin->is_constructed = TRUE;
 }
 
