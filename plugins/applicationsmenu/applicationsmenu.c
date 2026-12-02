@@ -215,6 +215,18 @@ applications_menu_plugin_class_init (ApplicationsMenuPluginClass *klass)
 
 
 
+/* only show the title as tooltip when the label is hidden */
+static void
+applications_menu_plugin_update_tooltip (ApplicationsMenuPlugin *plugin)
+{
+  const gchar *title = plugin->button_title == NULL ? DEFAULT_TITLE : plugin->button_title;
+
+  gtk_widget_set_tooltip_text (plugin->button,
+                               plugin->show_button_title || xfce_str_is_empty (title) ? NULL : title);
+}
+
+
+
 static void
 applications_menu_plugin_init (ApplicationsMenuPlugin *plugin)
 {
@@ -230,7 +242,6 @@ applications_menu_plugin_init (ApplicationsMenuPlugin *plugin)
   gtk_container_add (GTK_CONTAINER (plugin), plugin->button);
   gtk_widget_set_name (plugin->button, "applicationmenu-button");
   gtk_button_set_relief (GTK_BUTTON (plugin->button), GTK_RELIEF_NONE);
-  gtk_widget_set_tooltip_text (plugin->button, DEFAULT_TITLE);
   g_signal_connect (G_OBJECT (plugin->button), "button-press-event",
                     G_CALLBACK (applications_menu_plugin_menu), plugin);
 
@@ -247,6 +258,7 @@ applications_menu_plugin_init (ApplicationsMenuPlugin *plugin)
   plugin->label = gtk_label_new (DEFAULT_TITLE);
   gtk_box_pack_start (GTK_BOX (plugin->box), plugin->label, FALSE, FALSE, 0);
   plugin->show_button_title = TRUE;
+  applications_menu_plugin_update_tooltip (plugin);
   gtk_widget_show (plugin->label);
 
   /* prepare the menu */
@@ -352,6 +364,7 @@ applications_menu_plugin_set_property (GObject *object,
         gtk_widget_show (plugin->label);
       else
         gtk_widget_hide (plugin->label);
+      applications_menu_plugin_update_tooltip (plugin);
       applications_menu_plugin_size_changed (XFCE_PANEL_PLUGIN (plugin),
                                              xfce_panel_plugin_get_size (XFCE_PANEL_PLUGIN (plugin)));
       return;
@@ -368,8 +381,7 @@ applications_menu_plugin_set_property (GObject *object,
       plugin->button_title = g_value_dup_string (value);
       gtk_label_set_text (GTK_LABEL (plugin->label),
                           plugin->button_title != NULL ? plugin->button_title : "");
-      gtk_widget_set_tooltip_text (plugin->button,
-                                   xfce_str_is_empty (plugin->button_title) ? NULL : plugin->button_title);
+      applications_menu_plugin_update_tooltip (plugin);
 
       /* check if the label still fits */
       if (xfce_panel_plugin_get_mode (XFCE_PANEL_PLUGIN (plugin)) == XFCE_PANEL_PLUGIN_MODE_DESKBAR
