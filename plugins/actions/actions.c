@@ -1219,8 +1219,7 @@ actions_plugin_action_button (ActionsPlugin *plugin,
 
 static GtkWidget *
 actions_plugin_action_menu_item (ActionsPlugin *plugin,
-                                 const gchar *name,
-                                 ActionType *type)
+                                 const gchar *name)
 {
   GtkWidget *mi;
   GtkWidget *image;
@@ -1230,9 +1229,6 @@ actions_plugin_action_menu_item (ActionsPlugin *plugin,
   entry = actions_plugin_lookup_entry (name);
   if (entry == NULL)
     return NULL;
-
-  if (type)
-    *type = entry->type;
 
   if (entry->type == ACTION_TYPE_SEPARATOR)
     return gtk_separator_menu_item_new ();
@@ -1494,8 +1490,6 @@ actions_plugin_menu (GtkWidget *button,
   const GValue *val;
   const gchar *name;
   GtkWidget *mi;
-  ActionType type;
-  ActionType allowed_types;
 
   panel_return_if_fail (ACTIONS_IS_PLUGIN (plugin));
   panel_return_if_fail (button != NULL);
@@ -1511,8 +1505,6 @@ actions_plugin_menu (GtkWidget *button,
                         G_CALLBACK (actions_plugin_menu_deactivate), plugin);
       g_object_add_weak_pointer (G_OBJECT (plugin->menu), (gpointer) &plugin->menu);
 
-      allowed_types = actions_plugin_actions_allowed (plugin);
-
       for (i = 0; i < plugin->items->len; i++)
         {
           val = g_ptr_array_index (plugin->items, i);
@@ -1520,15 +1512,25 @@ actions_plugin_menu (GtkWidget *button,
           if (name == NULL || *name != '+')
             continue;
 
-          mi = actions_plugin_action_menu_item (plugin, name + 1, &type);
+          mi = actions_plugin_action_menu_item (plugin, name + 1);
           if (mi != NULL)
             {
               gtk_menu_shell_append (GTK_MENU_SHELL (plugin->menu), mi);
-              gtk_widget_set_sensitive (mi, PANEL_HAS_FLAG (allowed_types, type));
               gtk_widget_show (mi);
             }
         }
     }
+
+  /* do this every time the menu is shown, so button sensitivities are up to date */
+  GList *items = gtk_container_get_children (GTK_CONTAINER (plugin->menu));
+  ActionType allowed_types = actions_plugin_actions_allowed (plugin);
+  for (GList *lp = items; lp != NULL; lp = lp->next)
+    {
+      ActionEntry *entry = g_object_get_qdata (lp->data, action_quark);
+      if (entry != NULL)
+        gtk_widget_set_sensitive (lp->data, PANEL_HAS_FLAG (allowed_types, entry->type));
+    }
+  g_list_free (items);
 
   xfce_panel_plugin_popup_menu (XFCE_PANEL_PLUGIN (plugin), GTK_MENU (plugin->menu), button, NULL);
 }
