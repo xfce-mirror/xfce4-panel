@@ -200,6 +200,10 @@ struct _XfceTasklist
    * unminimize a window on another workspace */
   guint switch_workspace : 1;
 
+  /* necessary for the two above settings to make sense
+   * always true on X11, only true in xfwl4 on Wayland (private protocol) */
+  guint window_workspace_available : 1;
+
   /* whether we only show monimized windows in the
    * tasklist */
   guint only_minimized : 1;
@@ -699,9 +703,18 @@ xfce_tasklist_init (XfceTasklist *tasklist)
   tasklist->skipped_windows = NULL;
   tasklist->mode = XFCE_PANEL_PLUGIN_MODE_HORIZONTAL;
   tasklist->nrows = 1;
-  tasklist->all_workspaces = !WINDOWING_IS_X11 ();
+  tasklist->window_workspace_available = TRUE;
+#ifdef ENABLE_WAYLAND
+  if (WINDOWING_IS_WAYLAND ())
+    {
+      tasklist->window_workspace_available = gdk_wayland_display_query_registry (
+        gdk_display_get_default (),
+        "xfce_foreign_toplevel_manager_private_v1");
+    }
+#endif
+  tasklist->all_workspaces = !tasklist->window_workspace_available;
   tasklist->button_relief = GTK_RELIEF_NORMAL;
-  tasklist->switch_workspace = WINDOWING_IS_X11 ();
+  tasklist->switch_workspace = tasklist->window_workspace_available;
   tasklist->only_minimized = FALSE;
   tasklist->show_labels = TRUE;
   tasklist->show_wireframes = FALSE;
@@ -843,7 +856,7 @@ xfce_tasklist_set_property (GObject *object,
       break;
 
     case PROP_INCLUDE_ALL_WORKSPACES:
-      xfce_tasklist_set_include_all_workspaces (tasklist, !WINDOWING_IS_X11 () || g_value_get_boolean (value));
+      xfce_tasklist_set_include_all_workspaces (tasklist, !tasklist->window_workspace_available || g_value_get_boolean (value));
       break;
 
     case PROP_INCLUDE_ALL_MONITORS:
@@ -860,7 +873,7 @@ xfce_tasklist_set_property (GObject *object,
       break;
 
     case PROP_SWITCH_WORKSPACE_ON_UNMINIMIZE:
-      tasklist->switch_workspace = WINDOWING_IS_X11 () && g_value_get_boolean (value);
+      tasklist->switch_workspace = tasklist->window_workspace_available && g_value_get_boolean (value);
       break;
 
     case PROP_SHOW_ONLY_MINIMIZED:
@@ -4913,6 +4926,15 @@ xfce_tasklist_update_orientation (XfceTasklist *tasklist)
     }
 
   gtk_widget_queue_resize (GTK_WIDGET (tasklist));
+}
+
+
+
+gboolean
+xfce_tasklist_get_window_workspace_available (XfceTasklist *tasklist)
+{
+  panel_return_val_if_fail (XFCE_IS_TASKLIST (tasklist), FALSE);
+  return tasklist->window_workspace_available;
 }
 
 

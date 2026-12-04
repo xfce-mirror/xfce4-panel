@@ -28,6 +28,9 @@ G_BEGIN_DECLS
 #define XFCE_TYPE_TASKLIST (xfce_tasklist_get_type ())
 G_DECLARE_FINAL_TYPE (XfceTasklist, xfce_tasklist, XFCE, TASKLIST, GtkContainer)
 
+gboolean
+xfce_tasklist_get_window_workspace_available (XfceTasklist *tasklist);
+
 void
 xfce_tasklist_set_mode (XfceTasklist *tasklist,
                         XfcePanelPluginMode mode);
