@@ -770,7 +770,8 @@ pager_plugin_construct (XfcePanelPlugin *panel_plugin)
 
   xfce_panel_plugin_menu_show_configure (panel_plugin);
 
-  if (WINDOWING_IS_X11 ())
+  if (WINDOWING_IS_X11 ()
+      || g_strcmp0 (g_getenv ("XFCE4_SESSION_COMPOSITOR"), "xfwl4") == 0)
     {
       mi = panel_image_menu_item_new_with_mnemonic (_("Workspace _Settings..."));
       xfce_panel_plugin_menu_insert_item (panel_plugin, GTK_MENU_ITEM (mi));
@@ -937,7 +938,8 @@ pager_plugin_configure_plugin (XfcePanelPlugin *panel_plugin)
 
   object = gtk_builder_get_object (builder, "settings-button");
   panel_return_if_fail (GTK_IS_BUTTON (object));
-  if (WINDOWING_IS_X11 ())
+  if (WINDOWING_IS_X11 ()
+      || g_strcmp0 (g_getenv ("XFCE4_SESSION_COMPOSITOR"), "xfwl4") == 0)
     g_signal_connect (G_OBJECT (object), "clicked",
                       G_CALLBACK (pager_plugin_configure_workspace_settings), dialog);
   else
