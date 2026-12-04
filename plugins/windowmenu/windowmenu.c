@@ -55,6 +55,7 @@ struct _WindowMenuPlugin
   guint workspace_names : 1;
   guint urgentcy_notification : 1;
   guint all_workspaces : 1;
+  guint window_workspace_available : 1;
 
   /* urgent window counter */
   gint urgent_windows;
@@ -250,9 +251,18 @@ window_menu_plugin_init (WindowMenuPlugin *plugin)
 {
   plugin->button_style = BUTTON_STYLE_ICON;
   plugin->workspace_actions = FALSE;
-  plugin->workspace_names = WINDOWING_IS_X11 ();
+  plugin->window_workspace_available = TRUE;
+#ifdef ENABLE_WAYLAND
+  if (WINDOWING_IS_WAYLAND ())
+    {
+      plugin->window_workspace_available = gdk_wayland_display_query_registry (
+        gdk_display_get_default (),
+        "xfce_foreign_toplevel_manager_private_v1");
+    }
+#endif
+  plugin->workspace_names = plugin->window_workspace_available;
   plugin->urgentcy_notification = TRUE;
-  plugin->all_workspaces = WINDOWING_IS_X11 ();
+  plugin->all_workspaces = plugin->window_workspace_available;
   plugin->urgent_windows = 0;
   plugin->minimized_icon_lucency = DEFAULT_MINIMIZED_ICON_LUCENCY;
   plugin->ellipsize_mode = DEFAULT_ELLIPSIZE_MODE;
@@ -370,7 +380,7 @@ window_menu_plugin_set_property (GObject *object,
       break;
 
     case PROP_WORKSPACE_NAMES:
-      plugin->workspace_names = WINDOWING_IS_X11 () && g_value_get_boolean (value);
+      plugin->workspace_names = plugin->window_workspace_available && g_value_get_boolean (value);
       break;
 
     case PROP_URGENTCY_NOTIFICATION:
@@ -391,7 +401,7 @@ window_menu_plugin_set_property (GObject *object,
       break;
 
     case PROP_ALL_WORKSPACES:
-      plugin->all_workspaces = WINDOWING_IS_X11 () && g_value_get_boolean (value);
+      plugin->all_workspaces = plugin->window_workspace_available && g_value_get_boolean (value);
       break;
 
     default:
@@ -652,7 +662,7 @@ window_menu_plugin_configure_plugin (XfcePanelPlugin *panel_plugin)
                               G_BINDING_BIDIRECTIONAL | G_BINDING_SYNC_CREATE);
     }
 
-  if (!WINDOWING_IS_X11 ())
+  if (!plugin->window_workspace_available)
     {
       object = gtk_builder_get_object (builder, "workspace-names");
       gtk_widget_hide (GTK_WIDGET (object));
