@@ -27,8 +27,6 @@
 #include <libxfce4windowingui/libxfce4windowingui.h>
 
 #ifdef ENABLE_X11
-#include <X11/Xlib.h>
-#include <X11/extensions/shape.h>
 #include <libxfce4windowing/xfw-x11.h>
 // Wayland does not supply a window id.  The window pointer should work for our purposes.
 #define tasklist_window_get_wid(window) \
@@ -70,7 +68,6 @@
 #define MAX_MENU_MAX_WIDTH_CHARS (G_MAXINT)
 #define DEFAULT_MENU_MAX_WIDTH_CHARS (24)
 #define ARROW_BUTTON_SIZE (20)
-#define WIREFRAME_SIZE (5) /* same as xfwm4 */
 #define DRAG_ACTIVATE_TIMEOUT (500)
 
 
@@ -245,10 +242,8 @@ struct _XfceTasklist
   guint show_handle : 1;
   guint show_tooltips : 1;
 
-#ifdef ENABLE_X11
-  /* wireframe window */
-  Window wireframe_window;
-#endif
+  /* window with a wireframe around it */
+  XfwWindow *highlighted_window;
 
   /* gtk style properties */
   gint max_button_length;
@@ -412,15 +407,11 @@ static void
 xfce_tasklist_update_icon_geometries_destroyed (gpointer data);
 
 /* wireframe */
-#ifdef ENABLE_X11
 static void
 xfce_tasklist_wireframe_hide (XfceTasklist *tasklist);
 static void
-xfce_tasklist_wireframe_destroy (XfceTasklist *tasklist);
-static void
-xfce_tasklist_wireframe_update (XfceTasklist *tasklist,
-                                XfceTasklistChild *child);
-#endif
+xfce_tasklist_wireframe_show (XfceTasklist *tasklist,
+                              XfceTasklistChild *child);
 
 /* tasklist buttons */
 static inline gboolean
@@ -728,9 +719,6 @@ xfce_tasklist_init (XfceTasklist *tasklist)
   tasklist->all_blinking = TRUE;
   tasklist->middle_click = XFCE_TASKLIST_MIDDLE_CLICK_DEFAULT;
   tasklist->label_decorations = FALSE;
-#ifdef ENABLE_X11
-  tasklist->wireframe_window = 0;
-#endif
   tasklist->update_icon_geometries_id = 0;
   tasklist->update_monitor_geometry_id = 0;
   tasklist->max_button_length = DEFAULT_MAX_BUTTON_LENGTH;
@@ -882,7 +870,7 @@ xfce_tasklist_set_property (GObject *object,
       break;
 
     case PROP_SHOW_WIREFRAMES:
-      xfce_tasklist_set_show_wireframes (tasklist, WINDOWING_IS_X11 () && g_value_get_boolean (value));
+      xfce_tasklist_set_show_wireframes (tasklist, tasklist->window_workspace_available && g_value_get_boolean (value));
       break;
 
     case PROP_SHOW_HANDLE:
@@ -946,10 +934,8 @@ xfce_tasklist_finalize (GObject *object)
   if (tasklist->update_monitor_geometry_id != 0)
     g_source_remove (tasklist->update_monitor_geometry_id);
 
-#ifdef ENABLE_X11
-  /* destroy the wireframe window */
-  xfce_tasklist_wireframe_destroy (tasklist);
-#endif
+  /* hide the wireframe */
+  xfce_tasklist_wireframe_hide (tasklist);
 
   (*G_OBJECT_CLASS (xfce_tasklist_parent_class)->finalize) (object);
 }
@@ -1631,10 +1617,8 @@ xfce_tasklist_arrow_button_menu_destroy (GtkWidget *menu,
 
   gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (tasklist->arrow_button), FALSE);
 
-#ifdef ENABLE_X11
   /* make sure the wireframe is hidden */
   xfce_tasklist_wireframe_hide (tasklist);
-#endif
 }
 
 
@@ -2046,14 +2030,9 @@ xfce_tasklist_window_removed (XfwScreen *screen,
           n = g_signal_handlers_disconnect_matched (G_OBJECT (window),
                                                     G_SIGNAL_MATCH_DATA, 0, 0, NULL, NULL, child);
 
-#ifdef ENABLE_X11
           /* hide the wireframe */
-          if (G_UNLIKELY (n > 6 && tasklist->show_wireframes))
-            {
-              xfce_tasklist_wireframe_hide (tasklist);
-              n--;
-            }
-#endif
+          if (G_UNLIKELY (tasklist->highlighted_window == window))
+            xfce_tasklist_wireframe_hide (tasklist);
 
           panel_return_if_fail (n == 6);
 
@@ -2454,159 +2433,35 @@ xfce_tasklist_child_new (XfceTasklist *tasklist)
 /**
  * Wire Frame
  **/
-#ifdef ENABLE_X11
 static void
 xfce_tasklist_wireframe_hide (XfceTasklist *tasklist)
 {
-  GdkDisplay *dpy;
-
   panel_return_if_fail (XFCE_IS_TASKLIST (tasklist));
 
-  if (tasklist->wireframe_window != 0)
+  if (tasklist->highlighted_window != NULL)
     {
-      /* unmap the window */
-      dpy = gtk_widget_get_display (GTK_WIDGET (tasklist));
-      XUnmapWindow (GDK_DISPLAY_XDISPLAY (dpy), tasklist->wireframe_window);
+      xfw_window_set_highlighted (tasklist->highlighted_window, FALSE, NULL);
+      g_clear_object (&tasklist->highlighted_window);
     }
 }
 
 
 
 static void
-xfce_tasklist_wireframe_destroy (XfceTasklist *tasklist)
+xfce_tasklist_wireframe_show (XfceTasklist *tasklist,
+                              XfceTasklistChild *child)
 {
-  GdkDisplay *dpy;
-
-  panel_return_if_fail (XFCE_IS_TASKLIST (tasklist));
-
-  if (tasklist->wireframe_window != 0)
-    {
-      /* unmap and destroy the window */
-      dpy = gtk_widget_get_display (GTK_WIDGET (tasklist));
-      XUnmapWindow (GDK_DISPLAY_XDISPLAY (dpy), tasklist->wireframe_window);
-      XDestroyWindow (GDK_DISPLAY_XDISPLAY (dpy), tasklist->wireframe_window);
-
-      tasklist->wireframe_window = 0;
-    }
-}
-
-
-
-static void
-xfce_tasklist_wireframe_update (XfceTasklist *tasklist,
-                                XfceTasklistChild *child)
-{
-  Display *dpy;
-  GdkDisplay *gdpy;
-  GdkWindow *gdkwindow;
-  GdkRectangle rect;
-  gint x_root, y_root;
-  XSetWindowAttributes attrs;
-  GC gc;
-  XRectangle xrect;
-  GtkBorder extents;
-  GtkAllocation alloc;
-  guint scale_factor;
-
   panel_return_if_fail (XFCE_IS_TASKLIST (tasklist));
   panel_return_if_fail (tasklist->show_wireframes);
   panel_return_if_fail (XFW_IS_WINDOW (child->window));
 
-  gdpy = gtk_widget_get_display (GTK_WIDGET (tasklist));
-  dpy = GDK_DISPLAY_XDISPLAY (gdpy);
+  if (tasklist->highlighted_window == child->window)
+    return;
 
-  /* get the window geometry */
-  rect = *(xfw_window_get_geometry (child->window));
-
-  /* check if we're dealing with a CSD window */
-  gdkwindow = gdk_x11_window_foreign_new_for_display (gdpy, xfw_window_x11_get_xid (child->window));
-  if (gdkwindow != NULL)
-    {
-      if (xfce_has_gtk_frame_extents (gdkwindow, &extents))
-        {
-          rect.x += extents.left;
-          rect.y += extents.top;
-          rect.width -= extents.left + extents.right;
-          rect.height -= extents.top + extents.bottom;
-        }
-
-      g_object_unref (gdkwindow);
-    }
-
-  if (G_LIKELY (tasklist->wireframe_window != 0))
-    {
-      /* reposition the wireframe */
-      XMoveResizeWindow (dpy, tasklist->wireframe_window, rect.x, rect.y, rect.width, rect.height);
-
-      /* full window rectangle */
-      xrect.x = 0;
-      xrect.y = 0;
-      xrect.width = rect.width;
-      xrect.height = rect.height;
-
-      /* we need to restore the window first */
-      XShapeCombineRectangles (dpy, tasklist->wireframe_window, ShapeBounding,
-                               0, 0, &xrect, 1, ShapeSet, Unsorted);
-    }
-  else
-    {
-      /* set window attributes */
-      attrs.override_redirect = True;
-      attrs.background_pixel = 0x000000;
-
-      /* create new window */
-      tasklist->wireframe_window = XCreateWindow (dpy, DefaultRootWindow (dpy),
-                                                  rect.x, rect.y, rect.width, rect.height, 0,
-                                                  CopyFromParent, InputOutput,
-                                                  CopyFromParent,
-                                                  CWOverrideRedirect | CWBackPixel,
-                                                  &attrs);
-    }
-
-  /* create rectangle what will be 'transparent' in the window */
-  xrect.x = WIREFRAME_SIZE;
-  xrect.y = WIREFRAME_SIZE;
-  xrect.width = rect.width - WIREFRAME_SIZE * 2;
-  xrect.height = rect.height - WIREFRAME_SIZE * 2;
-
-  /* substruct rectangle from the window */
-  XShapeCombineRectangles (dpy, tasklist->wireframe_window, ShapeBounding,
-                           0, 0, &xrect, 1, ShapeSubtract, Unsorted);
-
-  /* create rectangle for the window button so that the wireframe window does not
-   * interfere with the reception of pointer events (issue #543) */
-  gtk_widget_get_allocation (child->button, &alloc);
-  gdk_window_get_origin (gtk_widget_get_window (child->button), &x_root, &y_root);
-  scale_factor = gdk_window_get_scale_factor (gtk_widget_get_window (GTK_WIDGET (tasklist)));
-  xrect.x = (x_root + alloc.x) * scale_factor - rect.x;
-  xrect.y = (y_root + alloc.y) * scale_factor - rect.y;
-  xrect.width = alloc.width * scale_factor;
-  xrect.height = alloc.height * scale_factor;
-
-  /* substruct rectangle from the window */
-  XShapeCombineRectangles (dpy, tasklist->wireframe_window, ShapeBounding,
-                           0, 0, &xrect, 1, ShapeSubtract, Unsorted);
-
-  /* map the window */
-  XMapWindow (dpy, tasklist->wireframe_window);
-
-  /* create a white gc */
-  gc = XCreateGC (dpy, tasklist->wireframe_window, 0, NULL);
-  XSetForeground (dpy, gc, 0xffffff);
-
-  /* draw the outer white rectangle */
-  XDrawRectangle (dpy, tasklist->wireframe_window, gc,
-                  0, 0, rect.width - 1, rect.height - 1);
-
-  /* draw the inner white rectangle */
-  XDrawRectangle (dpy, tasklist->wireframe_window, gc,
-                  WIREFRAME_SIZE - 1, WIREFRAME_SIZE - 1,
-                  rect.width - 2 * (WIREFRAME_SIZE - 1) - 1,
-                  rect.height - 2 * (WIREFRAME_SIZE - 1) - 1);
-
-  XFreeGC (dpy, gc);
+  xfce_tasklist_wireframe_hide (tasklist);
+  if (xfw_window_set_highlighted (child->window, TRUE, NULL))
+    tasklist->highlighted_window = g_object_ref (child->window);
 }
-#endif
 
 
 
@@ -3132,19 +2987,6 @@ xfce_tasklist_button_application_changed (XfwWindow *window,
 
 
 
-#ifdef ENABLE_X11
-static void
-xfce_tasklist_button_geometry_changed (XfwWindow *window,
-                                       XfceTasklistChild *child)
-{
-  panel_return_if_fail (child->window == window);
-  panel_return_if_fail (XFCE_IS_TASKLIST (child->tasklist));
-
-  xfce_tasklist_wireframe_update (child->tasklist, child);
-}
-
-
-
 static gboolean
 xfce_tasklist_button_leave_notify_event (GtkWidget *button,
                                          GdkEventCrossing *event,
@@ -3155,14 +2997,12 @@ xfce_tasklist_button_leave_notify_event (GtkWidget *button,
 
   /* disconnect signals */
   g_signal_handlers_disconnect_by_func (button, xfce_tasklist_button_leave_notify_event, child);
-  g_signal_handlers_disconnect_by_func (child->window, xfce_tasklist_button_geometry_changed, child);
 
-  /* unmap and destroy the wireframe window */
+  /* hide the wireframe */
   xfce_tasklist_wireframe_hide (child->tasklist);
 
   return FALSE;
 }
-#endif
 
 
 
@@ -3176,22 +3016,16 @@ xfce_tasklist_button_enter_notify_event (GtkWidget *button,
   panel_return_val_if_fail (GTK_IS_WIDGET (button), FALSE);
   panel_return_val_if_fail (XFW_IS_WINDOW (child->window), FALSE);
 
-#ifdef ENABLE_X11
   /* leave when there is nothing to do */
   if (!child->tasklist->show_wireframes)
     return FALSE;
 
   /* show wireframe for the child */
-  xfce_tasklist_wireframe_update (child->tasklist, child);
+  xfce_tasklist_wireframe_show (child->tasklist, child);
 
-  /* connect signal to destroy the window when the user leaves the button */
+  /* connect signal to hide the wireframe when the user leaves the button */
   g_signal_connect (G_OBJECT (button), "leave-notify-event",
                     G_CALLBACK (xfce_tasklist_button_leave_notify_event), child);
-
-  /* watch geometry changes */
-  g_signal_connect (G_OBJECT (child->window), "geometry-changed",
-                    G_CALLBACK (xfce_tasklist_button_geometry_changed), child);
-#endif
 
   return FALSE;
 }
@@ -3416,13 +3250,6 @@ xfce_tasklist_button_enter_notify_event_disconnected (gpointer data,
   XfceTasklistChild *child = data;
 
   panel_return_if_fail (XFW_IS_WINDOW (child->window));
-
-#ifdef ENABLE_X11
-  /* we need to detach the geometry watch because that is connected
-   * to the window we proxy and thus not disconnected when the
-   * proxy dies */
-  g_signal_handlers_disconnect_by_func (child->window, xfce_tasklist_button_geometry_changed, child);
-#endif
 
   g_object_unref (G_OBJECT (child->window));
 }
@@ -4851,10 +4678,8 @@ xfce_tasklist_set_show_wireframes (XfceTasklist *tasklist,
 
   tasklist->show_wireframes = !!show_wireframes;
 
-#ifdef ENABLE_X11
-  /* destroy the window if needed */
-  xfce_tasklist_wireframe_destroy (tasklist);
-#endif
+  /* hide the wireframe if needed */
+  xfce_tasklist_wireframe_hide (tasklist);
 }
 
 
