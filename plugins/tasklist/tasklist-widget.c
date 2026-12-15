@@ -250,6 +250,9 @@ struct _XfceTasklist
   Window wireframe_window;
 #endif
 
+  /* window outlined by the compositor instead of a wireframe window */
+  XfwWindow *highlighted_window;
+
   /* gtk style properties */
   gint max_button_length;
   gint min_button_length;
@@ -412,7 +415,6 @@ static void
 xfce_tasklist_update_icon_geometries_destroyed (gpointer data);
 
 /* wireframe */
-#ifdef ENABLE_X11
 static void
 xfce_tasklist_wireframe_hide (XfceTasklist *tasklist);
 static void
@@ -420,7 +422,6 @@ xfce_tasklist_wireframe_destroy (XfceTasklist *tasklist);
 static void
 xfce_tasklist_wireframe_update (XfceTasklist *tasklist,
                                 XfceTasklistChild *child);
-#endif
 
 /* tasklist buttons */
 static inline gboolean
@@ -882,7 +883,7 @@ xfce_tasklist_set_property (GObject *object,
       break;
 
     case PROP_SHOW_WIREFRAMES:
-      xfce_tasklist_set_show_wireframes (tasklist, WINDOWING_IS_X11 () && g_value_get_boolean (value));
+      xfce_tasklist_set_show_wireframes (tasklist, tasklist->window_workspace_available && g_value_get_boolean (value));
       break;
 
     case PROP_SHOW_HANDLE:
@@ -946,10 +947,8 @@ xfce_tasklist_finalize (GObject *object)
   if (tasklist->update_monitor_geometry_id != 0)
     g_source_remove (tasklist->update_monitor_geometry_id);
 
-#ifdef ENABLE_X11
   /* destroy the wireframe window */
   xfce_tasklist_wireframe_destroy (tasklist);
-#endif
 
   (*G_OBJECT_CLASS (xfce_tasklist_parent_class)->finalize) (object);
 }
@@ -1631,10 +1630,8 @@ xfce_tasklist_arrow_button_menu_destroy (GtkWidget *menu,
 
   gtk_toggle_button_set_active (GTK_TOGGLE_BUTTON (tasklist->arrow_button), FALSE);
 
-#ifdef ENABLE_X11
   /* make sure the wireframe is hidden */
   xfce_tasklist_wireframe_hide (tasklist);
-#endif
 }
 
 
@@ -2454,20 +2451,25 @@ xfce_tasklist_child_new (XfceTasklist *tasklist)
 /**
  * Wire Frame
  **/
-#ifdef ENABLE_X11
 static void
 xfce_tasklist_wireframe_hide (XfceTasklist *tasklist)
 {
-  GdkDisplay *dpy;
-
   panel_return_if_fail (XFCE_IS_TASKLIST (tasklist));
 
+  if (tasklist->highlighted_window != NULL)
+    {
+      xfw_window_set_highlighted (tasklist->highlighted_window, FALSE, NULL);
+      g_clear_object (&tasklist->highlighted_window);
+    }
+
+#ifdef ENABLE_X11
   if (tasklist->wireframe_window != 0)
     {
       /* unmap the window */
-      dpy = gtk_widget_get_display (GTK_WIDGET (tasklist));
+      GdkDisplay *dpy = gtk_widget_get_display (GTK_WIDGET (tasklist));
       XUnmapWindow (GDK_DISPLAY_XDISPLAY (dpy), tasklist->wireframe_window);
     }
+#endif
 }
 
 
@@ -2475,19 +2477,20 @@ xfce_tasklist_wireframe_hide (XfceTasklist *tasklist)
 static void
 xfce_tasklist_wireframe_destroy (XfceTasklist *tasklist)
 {
-  GdkDisplay *dpy;
-
   panel_return_if_fail (XFCE_IS_TASKLIST (tasklist));
 
+  xfce_tasklist_wireframe_hide (tasklist);
+
+#ifdef ENABLE_X11
   if (tasklist->wireframe_window != 0)
     {
-      /* unmap and destroy the window */
-      dpy = gtk_widget_get_display (GTK_WIDGET (tasklist));
-      XUnmapWindow (GDK_DISPLAY_XDISPLAY (dpy), tasklist->wireframe_window);
+      /* destroy the window, already unmapped above */
+      GdkDisplay *dpy = gtk_widget_get_display (GTK_WIDGET (tasklist));
       XDestroyWindow (GDK_DISPLAY_XDISPLAY (dpy), tasklist->wireframe_window);
 
       tasklist->wireframe_window = 0;
     }
+#endif
 }
 
 
@@ -2496,6 +2499,7 @@ static void
 xfce_tasklist_wireframe_update (XfceTasklist *tasklist,
                                 XfceTasklistChild *child)
 {
+#ifdef ENABLE_X11
   Display *dpy;
   GdkDisplay *gdpy;
   GdkWindow *gdkwindow;
@@ -2508,10 +2512,25 @@ xfce_tasklist_wireframe_update (XfceTasklist *tasklist,
   GtkAllocation alloc;
   guint scale_factor;
 
+#endif
+
   panel_return_if_fail (XFCE_IS_TASKLIST (tasklist));
   panel_return_if_fail (tasklist->show_wireframes);
   panel_return_if_fail (XFW_IS_WINDOW (child->window));
 
+  /* on Wayland, ask the compositor to outline the window */
+  if (!WINDOWING_IS_X11 ())
+    {
+      if (tasklist->highlighted_window != child->window)
+        {
+          xfce_tasklist_wireframe_hide (tasklist);
+          if (xfw_window_set_highlighted (child->window, TRUE, NULL))
+            tasklist->highlighted_window = g_object_ref (child->window);
+        }
+      return;
+    }
+
+#ifdef ENABLE_X11
   gdpy = gtk_widget_get_display (GTK_WIDGET (tasklist));
   dpy = GDK_DISPLAY_XDISPLAY (gdpy);
 
@@ -2605,8 +2624,8 @@ xfce_tasklist_wireframe_update (XfceTasklist *tasklist,
                   rect.height - 2 * (WIREFRAME_SIZE - 1) - 1);
 
   XFreeGC (dpy, gc);
-}
 #endif
+}
 
 
 
@@ -3142,6 +3161,7 @@ xfce_tasklist_button_geometry_changed (XfwWindow *window,
 
   xfce_tasklist_wireframe_update (child->tasklist, child);
 }
+#endif
 
 
 
@@ -3155,14 +3175,15 @@ xfce_tasklist_button_leave_notify_event (GtkWidget *button,
 
   /* disconnect signals */
   g_signal_handlers_disconnect_by_func (button, xfce_tasklist_button_leave_notify_event, child);
+#ifdef ENABLE_X11
   g_signal_handlers_disconnect_by_func (child->window, xfce_tasklist_button_geometry_changed, child);
+#endif
 
   /* unmap and destroy the wireframe window */
   xfce_tasklist_wireframe_hide (child->tasklist);
 
   return FALSE;
 }
-#endif
 
 
 
@@ -3176,7 +3197,6 @@ xfce_tasklist_button_enter_notify_event (GtkWidget *button,
   panel_return_val_if_fail (GTK_IS_WIDGET (button), FALSE);
   panel_return_val_if_fail (XFW_IS_WINDOW (child->window), FALSE);
 
-#ifdef ENABLE_X11
   /* leave when there is nothing to do */
   if (!child->tasklist->show_wireframes)
     return FALSE;
@@ -3188,6 +3208,7 @@ xfce_tasklist_button_enter_notify_event (GtkWidget *button,
   g_signal_connect (G_OBJECT (button), "leave-notify-event",
                     G_CALLBACK (xfce_tasklist_button_leave_notify_event), child);
 
+#ifdef ENABLE_X11
   /* watch geometry changes */
   g_signal_connect (G_OBJECT (child->window), "geometry-changed",
                     G_CALLBACK (xfce_tasklist_button_geometry_changed), child);
