@@ -268,16 +268,13 @@ tasklist_plugin_configure_plugin (XfcePanelPlugin *panel_plugin)
   TASKLIST_DIALOG_BIND ("window-scrolling", "active")
   TASKLIST_DIALOG_BIND ("middle-click", "active")
 
-  if (!WINDOWING_IS_X11 ())
+  if (!xfce_tasklist_get_window_workspace_available (XFCE_TASKLIST (plugin->tasklist)))
     {
-      /* not functional in x11, so avoid confusion */
-      if (!xfce_tasklist_get_window_workspace_available (XFCE_TASKLIST (plugin->tasklist)))
-        {
-          object = gtk_builder_get_object (builder, "include-all-workspaces");
-          gtk_widget_hide (GTK_WIDGET (object));
-          object = gtk_builder_get_object (builder, "switch-workspace-on-unminimize");
-          gtk_widget_hide (GTK_WIDGET (object));
-        }
+      /* not functional without the Xfce toplevel protocol, so avoid confusion */
+      object = gtk_builder_get_object (builder, "include-all-workspaces");
+      gtk_widget_hide (GTK_WIDGET (object));
+      object = gtk_builder_get_object (builder, "switch-workspace-on-unminimize");
+      gtk_widget_hide (GTK_WIDGET (object));
       object = gtk_builder_get_object (builder, "show-wireframes");
       gtk_widget_hide (GTK_WIDGET (object));
     }
