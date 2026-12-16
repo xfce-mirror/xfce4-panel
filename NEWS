@@ -1,3 +1,47 @@
+4.21.4 (2026-12-16)
+======
+- tasklist: Use xfw_window_set_highlighted() for wireframes
+- wayland: windowmenu: Enable workspace related properties in xfwl4
+- wayland: pager: Show workspace settings in xfwl4
+- wayland: tasklist: Enable workspace related properties in xfwl4
+- actions: Check capabilities every time the menu is shown
+- applicationsmenu: Show tooltip only when the title is hidden
+- I18n: Update po/LINGUAS list
+- libxfce4panel: Position menu on show signal or delayed, not both
+- Fix clicks being ignored on an auto-hidden panel on Wayland
+- wayland: libxfce4panel: Popup menu only when autohidden panel is shown
+- clock: Set a title on the calendar popup window
+- panel: Fix autohide window positioning
+- libxfce4panel: Don't skip xfce_panel_gtk_show_about_dialog from vapi
+- Fix xfce_panel_plugin_(block|unblock)_menu not appearing in docs
+- libxfce4panel: Add xfce_panel_gtk_show_about_dialog
+- Fix xfconf_g_property_bind_gdkrgba deprecation warning
+- Use panel_dbus_service_exit_panel() to prevent automatic restart
+- Revert "Only discard session on intentional quit"
+- tasklist: Draw buttons when a theme changes the plugin size
+- Ignore g_module_build_path deprecation
+- gobject-linter: Fix use_g_string_free_and_steal
+- gobject-linter: Fix use_g_set_str
+- build: Simplify libintl management
+- build: Bump requirements for Xfce 4.22
+- Only discard session on intentional quit
+- wayland: Defer monitor layout updates received while mapping
+- remote-event: Fix GVariant memory management
+- applicationsmenu: Change edit-menu icon to accessories-text-editor
+- libxfce4panel: Load symbolic icons matching system colors
+- plugins: Escape markup contents in window titles
+- Translation Updates:
+  Albanian, Arabic, Armenian (Armenia), Asturian, Azerbaijani, Basque,
+  Belarusian, Bulgarian, Catalan, Chinese (China), Chinese (Taiwan),
+  Croatian, Czech, Danish, Dutch, Eastern Armenian, English
+  (Australia), English (United Kingdom), Estonian, Finnish, French,
+  Galician, Georgian, German, Greek, Hebrew, Hungarian, Icelandic,
+  Indonesian, Interlingue, Italian, Japanese, Kazakh, Korean, Lao,
+  Latin, Latvian, Lithuanian, Malay, Norwegian Bokmål, Occitan (post
+  1500), Polish, Portuguese, Portuguese (Brazil), Romanian, Russian,
+  Serbian, Slovak, Slovenian, Spanish, Swedish, Tatar, Thai, Turkish,
+  Ukrainian, Uyghur, Vietnamese
+
 4.21.3 (2026-10-09)
 ======
 - Add an xfce4-panel desktop file
