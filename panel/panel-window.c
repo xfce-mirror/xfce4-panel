@@ -1739,14 +1739,14 @@ panel_window_size_allocate (GtkWidget *widget,
         window->floating = TRUE;
 
       /* make the panel invisible without animation */
-      if (!autohide_running
-          && (window->floating || window->popdown_speed == 0))
+      if (window->floating || window->popdown_speed == 0)
         {
           /* cancel any pending animations */
           if (window->autohide_ease_out_id != 0)
             g_source_remove (window->autohide_ease_out_id);
 
-          panel_window_move (window, GTK_WINDOW (window), window->alloc.x, window->alloc.y);
+          if (!autohide_running)
+            panel_window_move (window, GTK_WINDOW (window), window->alloc.x, window->alloc.y);
         }
     }
   else
@@ -3449,7 +3449,7 @@ panel_window_autohide_timeout (gpointer user_data)
   gtk_widget_queue_resize (GTK_WIDGET (window));
 
   /* check whether the panel should be animated on autohide */
-  if (!window->floating || window->popdown_speed > 0)
+  if (!(window->floating || window->popdown_speed == 0))
     window->autohide_ease_out_id = g_timeout_add_full (G_PRIORITY_LOW, 25,
                                                        panel_window_autohide_ease_out, window,
                                                        panel_window_autohide_ease_out_timeout_destroy);
@@ -3488,6 +3488,8 @@ panel_window_autohide_ease_out (gpointer data)
   PanelWindow *window = PANEL_WINDOW (data);
   gint x, y, w, h, progress;
   gboolean ret = TRUE;
+
+  g_return_val_if_fail (window->popdown_speed != 0, FALSE);
 
   if (window->autohide_ease_out_id == 0)
     return FALSE;
