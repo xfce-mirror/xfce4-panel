@@ -24,12 +24,11 @@ dependency_versions = {
   'gtk': '>= 3.24.41',
   'xfce4': '>= 4.20.0',
   'libxfce4ui': '>= 4.21.8',
-  'libxfce4windowing': '>= 4.20.6',
+  'libxfce4windowing': '>= 4.21.0',
   'libxfce4session-client': '>= 4.21.2',
 
   'libwnck': '>= 43.0',
   'libx11': '>= 1.8.7',
-  'libxext': '>= 1.3.4',
 
   'gtk-layer-shell': '>= 0.8.2',
   'wayland': '>= 1.22',
@@ -61,7 +60,6 @@ x11_deps += dependency('gtk+-x11-3.0', version: dependency_versions['gtk'], requ
 x11_deps += dependency('libwnck-3.0', version: dependency_versions['libwnck'], required: get_option('x11'))
 libwnck = x11_deps[-1]
 x11_deps += dependency('x11', version: dependency_versions['libx11'], required: get_option('x11'))
-x11_deps += dependency('xext', version: dependency_versions['libxext'], required: get_option('x11'))
 x11_deps += dependency('libxfce4windowing-x11-0', version: dependency_versions['libxfce4windowing'], required: get_option('x11'))
 
 # Feature: 'wayland'
