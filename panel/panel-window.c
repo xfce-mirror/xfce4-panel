@@ -1670,12 +1670,83 @@ panel_window_get_preferred_height_for_width (GtkWidget *widget,
 
 
 static void
+panel_window_show_autohide_window (PanelWindow *window)
+{
+  gint w, h, x, y;
+
+  /* set hidden window size */
+  w = h = window->autohide_size;
+
+  switch (window->snap_position)
+    {
+    /* left or right of the screen */
+    case SNAP_POSITION_E:
+    case SNAP_POSITION_EC:
+    case SNAP_POSITION_W:
+    case SNAP_POSITION_WC:
+      h = window->alloc.height;
+      break;
+
+    /* top or bottom of the screen */
+    case SNAP_POSITION_NC:
+    case SNAP_POSITION_SC:
+    case SNAP_POSITION_N:
+    case SNAP_POSITION_S:
+      w = window->alloc.width;
+      break;
+
+    /* corner or floating panel */
+    default:
+      if (IS_HORIZONTAL (window))
+        w = window->alloc.width;
+      else
+        h = window->alloc.height;
+      break;
+    }
+
+  /* position the autohide window */
+  if (gtk_layer_is_supported ())
+    gtk_widget_set_size_request (window->autohide_window, w, h);
+  else
+    gtk_window_resize (GTK_WINDOW (window->autohide_window), w, h);
+
+  panel_window_size_allocate_set_xy (window, w, h, &x, &y);
+
+  /* on wayland it should be moved before being shown, to avoid protocol error
+   * on X11/xfwm4, it should be moved after, so it is taken into account */
+  panel_window_move (window, GTK_WINDOW (window->autohide_window), x, y);
+  gtk_widget_show (window->autohide_window);
+  panel_window_move (window, GTK_WINDOW (window->autohide_window), x, y);
+
+  /* slide out the panel window with popdown_speed, but ignore panels that are floating, i.e. not
+     attached to a GdkScreen border (i.e. including panels which are on a monitor border, but
+     at are at the same time between two monitors) */
+  if (IS_HORIZONTAL (window)
+      && (((y + h) == panel_screen_get_height (window->screen))
+          || (y == 0)))
+    {
+      window->popdown_progress = window->alloc.height;
+      window->floating = FALSE;
+    }
+  else if (!IS_HORIZONTAL (window)
+           && (((x + w) == panel_screen_get_width (window->screen))
+               || (x == 0)))
+    {
+      window->popdown_progress = window->alloc.width;
+      window->floating = FALSE;
+    }
+  else
+    window->floating = TRUE;
+}
+
+
+
+static void
 panel_window_size_allocate (GtkWidget *widget,
                             GtkAllocation *alloc)
 {
   PanelWindow *window = PANEL_WINDOW (widget);
   GtkAllocation child_alloc;
-  gint w, h, x, y;
   PanelBorders borders;
   GtkWidget *child;
 
@@ -1698,69 +1769,7 @@ panel_window_size_allocate (GtkWidget *widget,
       /* window is invisible */
       window->alloc.x = window->alloc.y = OFFSCREEN;
 
-      /* set hidden window size */
-      w = h = window->autohide_size;
-
-      switch (window->snap_position)
-        {
-        /* left or right of the screen */
-        case SNAP_POSITION_E:
-        case SNAP_POSITION_EC:
-        case SNAP_POSITION_W:
-        case SNAP_POSITION_WC:
-          h = alloc->height;
-          break;
-
-        /* top or bottom of the screen */
-        case SNAP_POSITION_NC:
-        case SNAP_POSITION_SC:
-        case SNAP_POSITION_N:
-        case SNAP_POSITION_S:
-          w = alloc->width;
-          break;
-
-        /* corner or floating panel */
-        default:
-          if (IS_HORIZONTAL (window))
-            w = alloc->width;
-          else
-            h = alloc->height;
-          break;
-        }
-
-      /* position the autohide window */
-      if (gtk_layer_is_supported ())
-        gtk_widget_set_size_request (window->autohide_window, w, h);
-      else
-        gtk_window_resize (GTK_WINDOW (window->autohide_window), w, h);
-
-      panel_window_size_allocate_set_xy (window, w, h, &x, &y);
-
-      /* on wayland it should be moved before being shown, to avoid protocol error
-       * on X11/xfwm4, it should be moved after, so it is taken into account */
-      panel_window_move (window, GTK_WINDOW (window->autohide_window), x, y);
-      gtk_widget_show (window->autohide_window);
-      panel_window_move (window, GTK_WINDOW (window->autohide_window), x, y);
-
-      /* slide out the panel window with popdown_speed, but ignore panels that are floating, i.e. not
-         attached to a GdkScreen border (i.e. including panels which are on a monitor border, but
-         at are at the same time between two monitors) */
-      if (IS_HORIZONTAL (window)
-          && (((y + h) == panel_screen_get_height (window->screen))
-              || (y == 0)))
-        {
-          window->popdown_progress = window->alloc.height;
-          window->floating = FALSE;
-        }
-      else if (!IS_HORIZONTAL (window)
-               && (((x + w) == panel_screen_get_width (window->screen))
-                   || (x == 0)))
-        {
-          window->popdown_progress = window->alloc.width;
-          window->floating = FALSE;
-        }
-      else
-        window->floating = TRUE;
+      panel_window_show_autohide_window (window);
 
       /* make the panel invisible without animation */
       if (window->floating || window->popdown_speed == 0)
@@ -1957,6 +1966,13 @@ panel_window_move (PanelWindow *window,
               || margin_top <= -window->alloc.height || margin_bottom <= -window->alloc.height)
             {
               gtk_widget_hide (GTK_WIDGET (moved));
+              if (window->autohide_window != NULL && !gtk_widget_get_visible (window->autohide_window))
+                {
+                  /* the autohide window should be visible at this point, but there are
+                   * a few cases where the panel is not allocated as it should be: for
+                   * example, when a window goes full screen before the panel is hidden */
+                  panel_window_show_autohide_window (window);
+                }
             }
           else
             {
