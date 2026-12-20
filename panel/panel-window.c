@@ -679,7 +679,7 @@ panel_window_init (PanelWindow *window)
   window->length_max = 1;
   window->length_adjust = TRUE;
   window->snap_position = SNAP_POSITION_NONE;
-  window->floating = TRUE;
+  window->floating = FALSE;
   window->span_monitors = FALSE;
   window->position_locked = FALSE;
   window->autohide_behavior = AUTOHIDE_BEHAVIOR_NEVER;
