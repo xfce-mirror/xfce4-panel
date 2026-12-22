@@ -1754,7 +1754,8 @@ panel_window_size_allocate (GtkWidget *widget,
           if (window->autohide_ease_out_id != 0)
             g_source_remove (window->autohide_ease_out_id);
 
-          if (!autohide_running)
+          /* hiding the panel when 'autohide_running' can cause protocol errors on wayland */
+          if (!autohide_running || WINDOWING_IS_X11 ())
             panel_window_move (window, GTK_WINDOW (window), window->alloc.x, window->alloc.y);
         }
     }
