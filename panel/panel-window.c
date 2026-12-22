@@ -400,6 +400,7 @@ struct _PanelWindow
   gboolean in_screen_layout_changed;
   gulong set_anchor_id;
   gboolean do_not_restart_on_unmap;
+  guint switch_to_visible_id;
 #endif
 
   /* allocated position of the panel */
@@ -1090,6 +1091,8 @@ panel_window_finalize (GObject *object)
     g_source_remove (window->screen_layout_changed_id);
   if (window->set_anchor_default_id != 0)
     g_source_remove (window->set_anchor_default_id);
+  if (G_UNLIKELY (window->switch_to_visible_id != 0))
+    g_source_remove (window->switch_to_visible_id);
 #endif
 
   /* destroy the autohide window */
@@ -1742,6 +1745,36 @@ panel_window_show_autohide_window (PanelWindow *window)
 
 
 static void
+panel_window_autohide_switch_to_visible (gpointer data)
+{
+  PanelWindow *window = data;
+
+  /* stop a running autohide animation */
+  if (window->autohide_ease_out_id != 0)
+    g_source_remove (window->autohide_ease_out_id);
+
+  /* update the allocation */
+  panel_window_size_allocate_set_xy (window, window->alloc.width, window->alloc.height,
+                                     &window->alloc.x, &window->alloc.y);
+
+  /* update the struts if needed, leave when nothing changed */
+  if (window->struts_edge != STRUTS_EDGE_NONE
+      && window->autohide_behavior == AUTOHIDE_BEHAVIOR_NEVER)
+    panel_window_screen_struts_set (window);
+
+  if (window->autohide_window != NULL)
+    gtk_widget_hide (window->autohide_window);
+
+  panel_window_move (window, GTK_WINDOW (window), window->alloc.x, window->alloc.y);
+
+#ifdef HAVE_GTK_LAYER_SHELL
+  window->switch_to_visible_id = 0;
+#endif
+}
+
+
+
+static void
 panel_window_size_allocate (GtkWidget *widget,
                             GtkAllocation *alloc)
 {
@@ -1785,23 +1818,11 @@ panel_window_size_allocate (GtkWidget *widget,
     }
   else
     {
-      /* stop a running autohide animation */
-      if (window->autohide_ease_out_id != 0)
-        g_source_remove (window->autohide_ease_out_id);
+#ifdef HAVE_GTK_LAYER_SHELL
+      g_clear_handle_id (&window->switch_to_visible_id, g_source_remove);
+#endif
 
-      /* update the allocation */
-      panel_window_size_allocate_set_xy (window, alloc->width, alloc->height,
-                                         &window->alloc.x, &window->alloc.y);
-
-      /* update the struts if needed, leave when nothing changed */
-      if (window->struts_edge != STRUTS_EDGE_NONE
-          && window->autohide_behavior == AUTOHIDE_BEHAVIOR_NEVER)
-        panel_window_screen_struts_set (window);
-
-      if (window->autohide_window != NULL)
-        gtk_widget_hide (window->autohide_window);
-
-      panel_window_move (window, GTK_WINDOW (window), window->alloc.x, window->alloc.y);
+      panel_window_autohide_switch_to_visible (window);
     }
 
   child = gtk_bin_get_child (GTK_BIN (widget));
@@ -3483,6 +3504,18 @@ panel_window_autohide_timeout (gpointer user_data)
 
   /* move the windows around */
   gtk_widget_queue_resize (GTK_WIDGET (window));
+#ifdef HAVE_GTK_LAYER_SHELL
+  if (window->autohide_state == AUTOHIDE_VISIBLE)
+    {
+      /*
+       * gtk_widget_queue_resize() does not always trigger an allocation, even when called
+       * here rather than in panel_window_autohide_queue(). So we make sure to show the
+       * panel manually if necessary. Unfortunately, we cannot use g_idle_add(), because
+       * the call to _size_allocate() is itself delayed after gtk_widget_queue_resize().
+       */
+      window->switch_to_visible_id = g_timeout_add_once (100, panel_window_autohide_switch_to_visible, window);
+    }
+#endif
 
   /* check whether the panel should be animated on autohide */
   if (!(window->floating || window->popdown_speed == 0))
@@ -3612,6 +3645,10 @@ panel_window_autohide_queue (PanelWindow *window,
 
   if (window->autohide_ease_out_id != 0)
     g_source_remove (window->autohide_ease_out_id);
+
+#ifdef HAVE_GTK_LAYER_SHELL
+  g_clear_handle_id (&window->switch_to_visible_id, g_source_remove);
+#endif
 
   /* set new autohide state */
   if (new_state == AUTOHIDE_VISIBLE
