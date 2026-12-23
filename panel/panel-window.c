@@ -2784,6 +2784,10 @@ panel_window_show (gpointer data)
 
       gtk_widget_show (GTK_WIDGET (window));
     }
+  else if (window->autohide_behavior != AUTOHIDE_BEHAVIOR_NEVER)
+    {
+      panel_window_show_autohide_window (window);
+    }
 
   window->in_screen_layout_changed = FALSE;
   window->show_id = 0;
@@ -2835,11 +2839,15 @@ panel_window_screen_layout_changed (XfwScreen *screen,
 
       /* hide the panel first, so it is not remapped by gtk-layer-shell */
       gtk_widget_hide (GTK_WIDGET (window));
+      if (window->autohide_window != NULL)
+        gtk_widget_hide (window->autohide_window);
 
 #ifdef HAVE_GTK_LAYER_SHELL
       if (gtk_layer_is_supported ())
         {
           gtk_layer_set_monitor (GTK_WINDOW (window), NULL);
+          if (window->autohide_window != NULL)
+            gtk_layer_set_monitor (GTK_WINDOW (window->autohide_window), NULL);
           window->in_screen_layout_changed = FALSE;
         }
 #endif
@@ -2963,11 +2971,15 @@ panel_window_screen_layout_changed (XfwScreen *screen,
 
       /* hide the panel first, so it is not remapped by gtk-layer-shell */
       gtk_widget_hide (GTK_WIDGET (window));
+      if (window->autohide_window != NULL)
+        gtk_widget_hide (window->autohide_window);
 
 #ifdef HAVE_GTK_LAYER_SHELL
       if (gtk_layer_is_supported ())
         {
           gtk_layer_set_monitor (GTK_WINDOW (window), NULL);
+          if (window->autohide_window != NULL)
+            gtk_layer_set_monitor (GTK_WINDOW (window->autohide_window), NULL);
           window->in_screen_layout_changed = FALSE;
         }
 #endif
@@ -3002,9 +3014,11 @@ panel_window_screen_layout_changed (XfwScreen *screen,
         {
           /* hide the panel first, so it is not remapped by gtk-layer-shell */
           gtk_widget_hide (GTK_WIDGET (window));
+          if (window->autohide_window != NULL)
+            gtk_widget_hide (window->autohide_window);
 
           gtk_layer_set_monitor (GTK_WINDOW (window), gdk_monitor);
-          if (window->autohide_behavior != AUTOHIDE_BEHAVIOR_NEVER)
+          if (window->autohide_window != NULL)
             gtk_layer_set_monitor (GTK_WINDOW (window->autohide_window), gdk_monitor);
         }
 
